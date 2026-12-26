@@ -2,7 +2,9 @@
 
 A mini payments wallet REST API: register users, add funds, transfer money, view history.
 
-**Stack:** Java 17, Spring Boot 3, Spring Data JPA, MySQL (H2 for local/tests), JUnit 5
+**Stack:** Java 17, Spring Boot 3, Spring Data JPA, MySQL (H2 for local/tests), JUnit 5, React 18 + Vite (frontend)
+
+![Wallet UI](docs/screenshot.png)
 
 ## Key design points
 - **Atomic transfers:** debit, credit, and ledger entry happen in one `@Transactional` unit.
@@ -20,6 +22,20 @@ mvn spring-boot:run -Dspring-boot.run.profiles=mysql  # MySQL (create database `
 mvn test
 docker compose up --build                              # API + MySQL in containers
 ```
+
+## Frontend
+A React single-page app in `frontend/`: create an account or open one by ID, add funds, send money, and browse paged history.
+It sends a fresh `Idempotency-Key` per payment, reuses it when you retry an unchanged form, and has a **Replay last transfer** button that proves a repeat request never charges twice.
+
+```
+mvn spring-boot:run          # the built UI is already in src/main/resources/static -> http://localhost:8080
+```
+Developing the UI (hot reload, proxies `/api` to :8080):
+```
+cd frontend && npm install && npm run dev      # http://localhost:5173
+npm run build                                  # rebuilds into src/main/resources/static
+```
+The API has no login, so the UI remembers accounts in your browser and anyone with a user ID can act as that user. That is what the JWT item below would fix.
 
 ## Endpoints
 | Method | Path | Notes |
