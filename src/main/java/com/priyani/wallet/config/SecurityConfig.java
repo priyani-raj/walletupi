@@ -76,7 +76,19 @@ public class SecurityConfig {
     }
 
     @Bean
-    SecretKey jwtSecretKey(@Value("${app.jwt.secret}") String secret) {
+    SecretKey jwtSecretKey(@Value("${app.jwt.secret:}") String secret) {
+        if (secret.isBlank()) {
+            // Safe by default: no secret configured means a random one per start (tokens stop working on restart).
+            // Nobody can forge tokens because there is no published default to guess.
+            byte[] random = new byte[32];
+            new java.security.SecureRandom().nextBytes(random);
+            org.slf4j.LoggerFactory.getLogger(SecurityConfig.class).warn(
+                    "JWT_SECRET is not set: using a random key for this run. Set JWT_SECRET for any real deployment.");
+            return new SecretKeySpec(random, "HmacSHA256");
+        }
+        if (secret.toLowerCase(java.util.Locale.ROOT).contains("change-me")) {
+            throw new IllegalStateException("app.jwt.secret is still a placeholder: set a real random value");
+        }
         byte[] bytes = secret.getBytes(StandardCharsets.UTF_8);
         if (bytes.length < 32) {
             throw new IllegalStateException("app.jwt.secret must be at least 32 characters (256 bits) for HS256");

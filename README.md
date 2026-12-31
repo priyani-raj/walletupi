@@ -51,7 +51,7 @@ The token is kept in `localStorage` so a reload keeps you signed in. That is sim
 ## Configuration
 | Setting | Default | Notes |
 |---|---|---|
-| `JWT_SECRET` | a dev-only value | **Set this in any real deployment.** At least 32 characters; the app refuses to start with a shorter one. |
+| `JWT_SECRET` | random per start | **Set this in any real deployment.** At least 32 characters; the app refuses to start with a shorter one. |
 | `app.jwt.expiry-minutes` | 60 | Token lifetime. |
 | `app.security.login.*` | 5 per email, 20 per IP, 15 min | Login lockout thresholds and window. |
 | `app.limits.max-deposit` | 100000.00 | Largest single deposit. |

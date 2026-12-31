@@ -20,6 +20,6 @@ services:
       DB_URL: jdbc:mysql://db:3306/wallet
       DB_USER: root
       DB_PASS: secret
-      JWT_SECRET: b/3SgaD9w/5C8i+Xifrxc/EH2arLg2KFt0SmWfdSKYtHzlNvnolZp6DQ7uu7Xasw
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in a .env file before running docker compose}
     ports:
       - "8080:8080"
