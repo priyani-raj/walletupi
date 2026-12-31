@@ -1,28 +1,34 @@
-// The API has no "list users" or login endpoint, so the browser remembers accounts it has seen.
-// Everything is wrapped in try/catch: storage can be blocked (private windows, strict settings).
-const CURRENT = 'wallet.current';
-const KNOWN = 'wallet.known';
+// The session ({ token, user }) lives in localStorage so a reload keeps you signed in.
+// Trade-off: any script on the page could read it, which is why the app ships no third-party scripts.
+// Every access is wrapped in try/catch: storage can be blocked (private windows, strict settings).
+const KEY = 'wallet.session';
 
-function read(key, fallback) {
+// Reads the "exp" claim of a JWT so an expired token is dropped before it is ever sent.
+function expiresAt(token) {
   try {
-    const raw = localStorage.getItem(key);
-    return raw ? JSON.parse(raw) : fallback;
+    const part = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    return JSON.parse(atob(part)).exp * 1000;
   } catch {
-    return fallback;
+    return 0;
   }
 }
-function write(key, value) {
+
+export function loadSession() {
   try {
-    localStorage.setItem(key, JSON.stringify(value));
+    const raw = localStorage.getItem(KEY);
+    const session = raw ? JSON.parse(raw) : null;
+    if (!session?.token || !session?.user || expiresAt(session.token) <= Date.now()) return null;
+    return session;
+  } catch {
+    return null;
+  }
+}
+
+export function saveSession(session) {
+  try {
+    if (session) localStorage.setItem(KEY, JSON.stringify(session));
+    else localStorage.removeItem(KEY);
   } catch {
     /* ignore */
   }
-}
-
-export const loadCurrent = () => read(CURRENT, null);
-export const saveCurrent = (user) => write(CURRENT, user);
-export const loadKnown = () => read(KNOWN, []);
-export function remember(user) {
-  const rest = loadKnown().filter((u) => u.id !== user.id);
-  write(KNOWN, [user, ...rest].slice(0, 6));
 }

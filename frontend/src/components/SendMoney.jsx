@@ -31,6 +31,7 @@ export default function SendMoney({ user, onDone, setNotice }) {
       onDone();
     } catch (err) {
       setNotice({ kind: 'error', text: err.message });
+      if (err.status === 422) onDone(); // e.g. insufficient balance: the number on screen may be stale, so refresh it
     } finally {
       setBusy(false);
     }

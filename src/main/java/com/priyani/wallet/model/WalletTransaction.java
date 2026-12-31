@@ -5,7 +5,8 @@ import java.math.BigDecimal;
 import java.time.Instant;
 
 @Entity
-@Table(name = "transactions")
+@Table(name = "transactions",
+       uniqueConstraints = @UniqueConstraint(name = "uk_tx_user_key", columnNames = {"from_user_id", "idempotency_key"}))
 public class WalletTransaction {
 
     @Id
@@ -25,8 +26,8 @@ public class WalletTransaction {
     @Column(nullable = false)
     private TransactionType type;
 
-    // Unique: the database itself rejects a second transfer with the same key.
-    @Column(name = "idempotency_key", unique = true)
+    // Unique per sender (see the table constraint): the database itself rejects a second transfer with the same key.
+    @Column(name = "idempotency_key")
     private String idempotencyKey;
 
     @Column(name = "created_at", nullable = false)

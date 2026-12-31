@@ -15,7 +15,12 @@ public final class Dtos {
 
     public record RegisterRequest(
             @NotBlank String name,
-            @NotBlank @Email String email) {}
+            @NotBlank @Email String email,
+            @NotBlank @Size(min = 8, max = 72) String password) {}
+
+    public record LoginRequest(
+            @NotBlank @Email String email,
+            @NotBlank String password) {}
 
     public record AmountRequest(
             @NotNull @DecimalMin("0.01") @Digits(integer = 15, fraction = 2) BigDecimal amount) {}
@@ -30,6 +35,8 @@ public final class Dtos {
             return new UserResponse(u.getId(), u.getName(), u.getEmail());
         }
     }
+
+    public record LoginResponse(String token, String tokenType, long expiresIn, UserResponse user) {}
 
     public record WalletResponse(Long userId, BigDecimal balance) {
         public static WalletResponse from(Wallet w) {

@@ -21,7 +21,7 @@ class WalletServiceTest {
     WalletService service;
 
     private Long newUser() {
-        return service.register("User", UUID.randomUUID() + "@test.com").getId();
+        return service.register("User", UUID.randomUUID() + "@test.com", "password123").getId();
     }
 
     private static BigDecimal bd(String v) {
@@ -75,6 +75,22 @@ class WalletServiceTest {
 
         assertThrows(ApiException.class, () -> service.transfer(a, b, bd("20.00"), key));
         assertEquals(0, bd("90.00").compareTo(service.getWallet(a).getBalance()));
+    }
+
+    @Test
+    void sameIdempotencyKeyFromDifferentSendersDoesNotCollide() {
+        Long a = newUser(), b = newUser(), c = newUser();
+        service.deposit(a, bd("100.00"));
+        service.deposit(c, bd("100.00"));
+        String key = UUID.randomUUID().toString();
+
+        WalletTransaction fromA = service.transfer(a, b, bd("10.00"), key);
+        WalletTransaction fromC = service.transfer(c, b, bd("10.00"), key);
+
+        assertNotEquals(fromA.getId(), fromC.getId());
+        assertEquals(0, bd("20.00").compareTo(service.getWallet(b).getBalance()));
+        assertEquals(0, bd("90.00").compareTo(service.getWallet(a).getBalance()));
+        assertEquals(0, bd("90.00").compareTo(service.getWallet(c).getBalance()));
     }
 
     @Test

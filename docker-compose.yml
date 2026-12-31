@@ -16,9 +16,10 @@ services:
       db:
         condition: service_healthy
     environment:
-      SPRING_PROFILES_ACTIVE: mysql
+      SPRING_PROFILES_ACTIVE: mysql,prod
       DB_URL: jdbc:mysql://db:3306/wallet
       DB_USER: root
       DB_PASS: secret
+      JWT_SECRET: b/3SgaD9w/5C8i+Xifrxc/EH2arLg2KFt0SmWfdSKYtHzlNvnolZp6DQ7uu7Xasw
     ports:
       - "8080:8080"

@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useState } from 'react';
-import { api } from './api';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { api, setToken, setUnauthorizedHandler, SESSION_EXPIRED } from './api';
 import { formatMoney } from './format';
-import { loadCurrent, saveCurrent, remember } from './storage';
+import { loadSession, saveSession } from './storage';
 import AuthPanel from './components/AuthPanel.jsx';
 import SendMoney from './components/SendMoney.jsx';
 import AddFunds from './components/AddFunds.jsx';
@@ -9,24 +9,44 @@ import History from './components/History.jsx';
 import Notice from './components/Notice.jsx';
 
 export default function App() {
-  const [user, setUser] = useState(loadCurrent);
+  const [session, setSession] = useState(() => {
+    const saved = loadSession(); // null when missing or already expired
+    setToken(saved?.token ?? null);
+    return saved;
+  });
+  const user = session?.user ?? null;
   const [balance, setBalance] = useState(null);
   const [version, setVersion] = useState(0); // bump to refresh balance + history
   const [notice, setNotice] = useState(null);
+  const balanceRef = useRef(null);
+  useEffect(() => {
+    balanceRef.current = balance;
+  }, [balance]);
 
-  const signIn = (u) => {
-    remember(u);
-    saveCurrent(u);
+  const signIn = (s) => {
+    setToken(s.token);
+    saveSession(s);
     setNotice(null);
-    setUser(u);
+    setSession(s);
   };
-  const signOut = () => {
-    saveCurrent(null);
-    setUser(null);
+  const signOut = useCallback((message) => {
+    setToken(null);
+    saveSession(null);
+    setSession(null);
     setBalance(null);
-    setNotice(null);
-  };
+    setNotice(typeof message === 'string' ? { kind: 'info', text: message } : null);
+  }, []);
+
+  // If the API ever answers 401 (token expired), return to the sign-in screen.
+  useEffect(() => {
+    setUnauthorizedHandler(() => signOut(SESSION_EXPIRED));
+  }, [signOut]);
+
   const refresh = useCallback(() => setVersion((v) => v + 1), []);
+  // Forms report errors through this. An expired session is already announced by signOut, so don't repeat it as a red error.
+  const notify = useCallback((n) => {
+    if (n?.text !== SESSION_EXPIRED) setNotice(n);
+  }, []);
 
   useEffect(() => {
     if (!user) return undefined;
@@ -36,13 +56,37 @@ export default function App() {
       .then((w) => !cancelled && setBalance(w.balance))
       .catch((e) => {
         if (cancelled) return;
-        if (e.status === 404) signOut(); // the saved account no longer exists (e.g. in-memory DB restarted)
-        else setNotice({ kind: 'error', text: e.message });
+        if (e.status === 404 || e.status === 403) signOut(); // account gone (e.g. in-memory DB restarted)
+        else if (e.status !== 401) setNotice({ kind: 'error', text: e.message });
       });
     return () => {
       cancelled = true;
     };
   }, [user, version]);
+
+  // Keep the balance live when it changes elsewhere (another tab, another device, a payment someone sent you):
+  // check every 5 seconds while the tab is visible, and immediately when you return to it.
+  // If the server's balance differs from what is shown, refresh balance and history together.
+  useEffect(() => {
+    if (!user) return undefined;
+    const check = () => {
+      if (document.visibilityState !== 'visible') return;
+      api
+        .wallet(user.id)
+        .then((w) => {
+          if (balanceRef.current !== null && w.balance !== balanceRef.current) setVersion((v) => v + 1);
+        })
+        .catch(() => {});
+    };
+    const timer = setInterval(check, 5000);
+    document.addEventListener('visibilitychange', check);
+    window.addEventListener('focus', check);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', check);
+      window.removeEventListener('focus', check);
+    };
+  }, [user]);
 
   return (
     <div className="shell">
@@ -60,8 +104,8 @@ export default function App() {
             <span>
               {user.name} <span className="muted">#{user.id}</span>
             </span>
-            <button className="link" onClick={signOut}>
-              Switch account
+            <button className="link" onClick={() => signOut()}>
+              Sign out
             </button>
           </div>
         )}
@@ -83,8 +127,8 @@ export default function App() {
             </section>
 
             <div className="grid">
-              <AddFunds user={user} onDone={refresh} setNotice={setNotice} />
-              <SendMoney user={user} onDone={refresh} setNotice={setNotice} />
+              <AddFunds user={user} onDone={refresh} setNotice={notify} />
+              <SendMoney user={user} onDone={refresh} setNotice={notify} />
             </div>
 
             <History userId={user.id} version={version} />
@@ -92,7 +136,7 @@ export default function App() {
         )}
       </main>
 
-      <footer className="foot">Demo app: no sign-in is enforced by the API, so anyone with an ID can act as that user.</footer>
+      {user && <footer className="foot">Signed in with a JWT that expires after an hour. You can only view and move money from your own wallet.</footer>}
     </div>
   );
 }
