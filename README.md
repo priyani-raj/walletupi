@@ -57,7 +57,7 @@ The token is kept in `localStorage` so a reload keeps you signed in. That is sim
 | `app.limits.max-deposit` | 100000.00 | Largest single deposit. |
 | `app.limits.max-transfer` | 10000.00 | Largest single transfer. |
 | `app.limits.daily-transfer-limit` | 50000.00 | Most a user can send in any rolling 24 hours. |
-| profile `prod` | off | Requires JWT_SECRET (startup fails without it) and trusts X-Forwarded-For`. Use `mysql,prod`. Only enable behind a proxy you control. |
+| profile `prod` | off | Removes the built-in JWT secret (startup fails unless `JWT_SECRET` is set) and trusts `X-Forwarded-For`. Use `mysql,prod`. Only enable behind a proxy you control. |
 | `DB_URL`, `DB_USER`, `DB_PASS` | localhost MySQL | `mysql` profile only. |
 
 ## Endpoints
